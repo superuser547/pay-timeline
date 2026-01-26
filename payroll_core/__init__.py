@@ -1,12 +1,15 @@
 from .models import (
     AverageEarningsMonth,
     Bonus,
+    CalendarDay,
     CalculationInput,
     EmployeeProfile,
     LeaveInterval,
+    MonthWorkStats,
     PayrollSettings,
     SalaryPeriod,
     TimelineEvent,
+    VacationSegment,
 )
 from .timeline import calculate_timeline
 
@@ -17,6 +20,9 @@ __all__ = [
     "Bonus",
     "LeaveInterval",
     "PayrollSettings",
+    "CalendarDay",
+    "MonthWorkStats",
+    "VacationSegment",
     "TimelineEvent",
     "CalculationInput",
     "calculate_timeline",
