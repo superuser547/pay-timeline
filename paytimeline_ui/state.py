@@ -251,7 +251,19 @@ def _default_scenario() -> ScenarioUI:
             )
         ],
         average_months=[],
-        bonuses=[],
+        bonuses=[
+            BonusUI(
+                id="bonus-1",
+                kind="monthly",
+                period_start="2024-03",
+                period_end="2024-03",
+                amount="0.00",
+                include_in_average=True,
+                distribution="whole_to_month",
+                payout_rule="with_final",
+                payout_date=None,
+            )
+        ],
         leaves=[
             LeaveIntervalUI(
                 id="leave-1",
@@ -324,6 +336,89 @@ class PayTimelineState(rx.State):
         if self.current_scenario_id == scenario_id:
             self.current_scenario_id = None
             self.current_scenario = _default_scenario()
+
+    def update_profile_field(self, field: str, value: str) -> None:
+        """Update a field in the current scenario profile."""
+        profile = self.current_scenario.profile
+        if field == "weekly_hours":
+            profile.weekly_hours = float(value) if value else 0.0
+            return
+        if field == "employment_end":
+            profile.employment_end = value or None
+            return
+        setattr(profile, field, value)
+
+    def set_workweek_schedule(self, value: str) -> None:
+        """Set a simple workweek schedule."""
+        if value == "5_2":
+            self.current_scenario.profile.workweek_days = [0, 1, 2, 3, 4]
+
+    def update_payroll_settings_field(self, field: str, value: str) -> None:
+        """Update payroll settings for the current scenario."""
+        settings = self.current_scenario.payroll_settings
+        if field in {"advance_day", "final_day", "advance_cutoff_day"}:
+            setattr(settings, field, int(value) if value else 0)
+            return
+        setattr(settings, field, value)
+
+    def update_salary_period_field(self, index: int, field: str, value: str) -> None:
+        """Update a salary period field by index."""
+        period = self.current_scenario.salary_periods[index]
+        setattr(period, field, value)
+
+    def add_salary_period(self) -> None:
+        """Add a blank salary period to the scenario."""
+        self.current_scenario.salary_periods.append(
+            SalaryPeriodUI(
+                start_month="2024-01",
+                end_month=None,
+                base_salary_fulltime="0.00",
+                base_salary_type="gross",
+            )
+        )
+
+    def update_leave_field(self, index: int, field: str, value: str) -> None:
+        """Update a leave interval field by index."""
+        leave = self.current_scenario.leaves[index]
+        setattr(leave, field, value)
+
+    def add_leave(self) -> None:
+        """Add a blank leave interval."""
+        self.current_scenario.leaves.append(
+            LeaveIntervalUI(
+                id=f"leave-{len(self.current_scenario.leaves) + 1}",
+                kind="annual_paid",
+                start_date="2024-01-01",
+                end_date="2024-01-01",
+            )
+        )
+
+    def update_bonus_field(self, index: int, field: str, value: str) -> None:
+        """Update a bonus field by index."""
+        bonus = self.current_scenario.bonuses[index]
+        if field == "include_in_average":
+            bonus.include_in_average = value == "true"
+            return
+        if field == "payout_date":
+            bonus.payout_date = value or None
+            return
+        setattr(bonus, field, value)
+
+    def add_bonus(self) -> None:
+        """Add a blank bonus entry."""
+        self.current_scenario.bonuses.append(
+            BonusUI(
+                id=f"bonus-{len(self.current_scenario.bonuses) + 1}",
+                kind="monthly",
+                period_start="2024-01",
+                period_end="2024-01",
+                amount="0.00",
+                include_in_average=True,
+                distribution="whole_to_month",
+                payout_rule="with_final",
+                payout_date=None,
+            )
+        )
 
     def recalculate(self) -> None:
         """Validate the current scenario, run core calculations, and store results."""
