@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import copy
+import csv
+import io
+import json
 from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
@@ -418,6 +421,56 @@ class PayTimelineState(rx.State):
                 payout_rule="with_final",
                 payout_date=None,
             )
+        )
+
+    @rx.var
+    def total_net_income(self) -> str:
+        """Total net income for the current timeline."""
+        total = sum((event.amount_net for event in self.timeline_events), Decimal("0.00"))
+        return f"{total:.2f}"
+
+    @rx.var
+    def next_payment_summary(self) -> str:
+        """Summary for the ближайшая выплата."""
+        today = date.today()
+        for event in self.timeline_events:
+            event_date = _parse_date(event.date)
+            if event_date >= today:
+                return f"{event.date} — {event.amount_net:.2f}"
+        return "—"
+
+    def download_timeline_csv(self) -> rx.Component:
+        """Generate and download a CSV with the timeline."""
+        output = io.StringIO()
+        writer = csv.DictWriter(
+            output,
+            fieldnames=["date", "amount_gross", "amount_net", "components"],
+        )
+        writer.writeheader()
+        for event in self.timeline_events:
+            writer.writerow(
+                {
+                    "date": event.date,
+                    "amount_gross": f"{event.amount_gross:.2f}",
+                    "amount_net": f"{event.amount_net:.2f}",
+                    "components": ",".join(event.components),
+                }
+            )
+        return rx.download(
+            data=output.getvalue(),
+            filename="timeline.csv",
+        )
+
+    def download_scenario_json(self) -> rx.Component:
+        """Generate and download the current scenario JSON."""
+        payload = json.dumps(
+            self.current_scenario.model_dump(),
+            ensure_ascii=False,
+            indent=2,
+        )
+        return rx.download(
+            data=payload,
+            filename="scenario.json",
         )
 
     def recalculate(self) -> None:
