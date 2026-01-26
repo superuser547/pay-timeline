@@ -58,6 +58,7 @@ def compute_month_work_stats(
     calendar: dict[date, CalendarDay],
     leaves: list[LeaveInterval],
     ym: YearMonth,
+    salary_periods: list[SalaryPeriod] | None = None,
 ) -> MonthWorkStats:
     days_in_month = all_dates_of_month(ym)
     workweek_days = profile.workweek_days
@@ -80,7 +81,7 @@ def compute_month_work_stats(
             if not is_date_blocked_by_leave(current_date, leaves_by_date):
                 worked_hours += hours_per_day
 
-    base_salary_fulltime = get_base_salary_fulltime_for_month(ym)
+    base_salary_fulltime = get_base_salary_fulltime_for_month(ym, salary_periods)
     salary_nominal = base_salary_fulltime * fte
 
     if norm_hours > 0:

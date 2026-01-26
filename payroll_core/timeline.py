@@ -50,10 +50,9 @@ def _all_year_months_between(start: date, end: date) -> list[YearMonth]:
 
 def split_month_wage_percent(
     month_stats: MonthWorkStats,
-    bonuses_for_month: Money,
     settings: PayrollSettings,
 ) -> tuple[Money, Money]:
-    accrual = month_stats.base_wage + bonuses_for_month
+    accrual = month_stats.base_wage
     advance = accrual * settings.advance_percent
     final = accrual - advance
     return advance, final
@@ -64,7 +63,6 @@ def split_month_wage_proportional(
     calendar: dict[date, CalendarDay],
     leaves: list[LeaveInterval],
     month_stats: MonthWorkStats,
-    bonuses_for_month: Money,
     settings: PayrollSettings,
 ) -> tuple[Money, Money]:
     ym = month_stats.month
@@ -91,7 +89,7 @@ def split_month_wage_proportional(
     if total_worked_hours == 0:
         return Money("0.00"), Money("0.00")
 
-    accrual = month_stats.base_wage + bonuses_for_month
+    accrual = month_stats.base_wage
     advance_share = Decimal(worked_hours_1) / Decimal(total_worked_hours)
     advance = accrual * advance_share
     final = accrual - advance
@@ -219,6 +217,7 @@ def calculate_timeline(input_data: CalculationInput) -> list[TimelineEvent]:
             calendar=calendar,
             leaves=input_data.leaves,
             ym=ym,
+            salary_periods=input_data.salary_periods,
         )
         month_stats_by_ym[ym] = stats
 
@@ -254,7 +253,6 @@ def calculate_timeline(input_data: CalculationInput) -> list[TimelineEvent]:
         if input_data.payroll_settings.advance_mode == "percent":
             advance_amount, final_amount = split_month_wage_percent(
                 month_stats=stats,
-                bonuses_for_month=bonuses_for_month,
                 settings=input_data.payroll_settings,
             )
         else:
@@ -263,9 +261,9 @@ def calculate_timeline(input_data: CalculationInput) -> list[TimelineEvent]:
                 calendar=calendar,
                 leaves=input_data.leaves,
                 month_stats=stats,
-                bonuses_for_month=bonuses_for_month,
                 settings=input_data.payroll_settings,
             )
+        final_amount += bonuses_for_month
 
         raw_adv_date = date(ym.year, ym.month, input_data.payroll_settings.advance_day)
         adv_date = normalize_payday(
