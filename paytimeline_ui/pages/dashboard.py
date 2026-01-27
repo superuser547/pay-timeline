@@ -27,6 +27,29 @@ def _summary_row(summary: rx.Var) -> rx.Component:
 def page() -> rx.Component:
     return rx.vstack(
         rx.heading("Dashboard"),
+        rx.cond(
+            PayTimelineState.error_message,
+            rx.alert(
+                rx.alert_icon(),
+                rx.alert_title("Ошибка"),
+                rx.alert_description(PayTimelineState.error_message),
+                status="error",
+            ),
+        ),
+        rx.cond(
+            PayTimelineState.warnings,
+            rx.alert(
+                rx.alert_icon(),
+                rx.alert_title("Предупреждения"),
+                rx.alert_description(
+                    rx.vstack(
+                        rx.foreach(PayTimelineState.warnings, lambda item: rx.text(item)),
+                        align_items="flex-start",
+                    ),
+                ),
+                status="warning",
+            ),
+        ),
         rx.hstack(
             rx.vstack(
                 rx.text("Суммарный доход net"),
