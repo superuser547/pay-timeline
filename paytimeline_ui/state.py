@@ -13,6 +13,7 @@ import reflex as rx
 
 from paytimeline_ui.scenario import (
     BonusUI,
+    AverageEarningsMonthUI,
     LeaveIntervalUI,
     MonthlySummaryUI,
     PayrollSettingsUI,
@@ -75,11 +76,14 @@ class PayTimelineState(rx.State):
 
     def delete_scenario(self, scenario_id: str) -> None:
         """Delete a scenario by id and clear selection if needed."""
+        if self.scenario_count <= 1:
+            return
         if scenario_id in self.scenarios:
             del self.scenarios[scenario_id]
         if self.current_scenario_id == scenario_id:
-            self.current_scenario_id = None
-            self.current_scenario = default_scenario()
+            remaining = [scenario for scenario in self.scenario_list if scenario.id != scenario_id]
+            self.current_scenario = remaining[0]
+            self.current_scenario_id = self.current_scenario.id
 
     def update_profile_field(self, field: str, value: str) -> None:
         """Update a field in the current scenario profile."""
@@ -163,6 +167,83 @@ class PayTimelineState(rx.State):
                 payout_date=None,
             )
         )
+
+    def update_average_month_field(self, month_key: str, field: str, value: str) -> None:
+        """Update a field in an average earnings month entry."""
+        for month in self.current_scenario.average_months:
+            if month.month == month_key:
+                if field == "excluded_calendar_days":
+                    month.excluded_calendar_days = int(value) if value else 0
+                    return
+                setattr(month, field, value)
+                return
+
+    def update_average_month_month(self, month_key: str, new_month: str) -> None:
+        """Update the month identifier for an average earnings entry."""
+        for month in self.current_scenario.average_months:
+            if month.month == month_key:
+                month.month = new_month
+                return
+
+    def add_average_month(self) -> None:
+        """Add a blank average earnings month entry."""
+        self.current_scenario.average_months.append(
+            AverageEarningsMonthUI(
+                month="2024-01",
+                included_amount="0.00",
+                excluded_amount="0.00",
+                excluded_calendar_days=0,
+                fulltime_salary_at_that_moment="0.00",
+            )
+        )
+
+    def remove_average_month(self, month_key: str) -> None:
+        """Remove an average earnings month entry."""
+        self.current_scenario.average_months = [
+            month for month in self.current_scenario.average_months if month.month != month_key
+        ]
+
+    @rx.var
+    def scenario_list(self) -> list[ScenarioUI]:
+        """Return scenarios list including current if missing from the registry."""
+        scenarios = list(self.scenarios.values())
+        current_id = self.current_scenario.id
+        if not any(scenario.id == current_id for scenario in scenarios):
+            scenarios.append(self.current_scenario)
+        return scenarios
+
+    @rx.var
+    def scenario_count(self) -> int:
+        """Count scenarios including the current one if needed."""
+        return len(self.scenario_list)
+
+    def create_new_scenario(self) -> None:
+        """Create a new scenario with a unique id."""
+        existing_ids = {scenario.id for scenario in self.scenario_list}
+        index = 1
+        new_id = f"scenario-{index}"
+        while new_id in existing_ids:
+            index += 1
+            new_id = f"scenario-{index}"
+        self.create_scenario(new_id)
+
+    def rename_scenario(self, scenario_id: str, name: str) -> None:
+        """Rename a scenario by id."""
+        scenario = self.scenarios.get(scenario_id)
+        if scenario:
+            scenario.name = name
+        if self.current_scenario.id == scenario_id:
+            self.current_scenario.name = name
+
+    def duplicate_scenario_auto(self, source_id: str) -> None:
+        """Duplicate a scenario using a new unique id."""
+        existing_ids = {scenario.id for scenario in self.scenario_list}
+        index = 1
+        new_id = f"{source_id}-copy-{index}"
+        while new_id in existing_ids:
+            index += 1
+            new_id = f"{source_id}-copy-{index}"
+        self.duplicate_scenario(source_id, new_id)
 
     @rx.var
     def total_net_income(self) -> str:
