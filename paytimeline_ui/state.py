@@ -8,6 +8,7 @@ import io
 import json
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import reflex as rx
 
@@ -294,6 +295,45 @@ class PayTimelineState(rx.State):
             data=payload,
             filename="scenario.json",
         )
+
+    def upload_scenario_json(self, file: Any) -> None:
+        """Upload and parse a scenario JSON file."""
+        try:
+            payload = self._extract_upload_payload(file)
+            data = json.loads(payload)
+            self.load_scenario_from_json(data)
+        except json.JSONDecodeError:
+            self.error_message = "Не удалось прочитать JSON сценария."
+        except ValueError as exc:
+            self.error_message = str(exc)
+
+    def _extract_upload_payload(self, file: Any) -> str:
+        if isinstance(file, (list, tuple)):
+            if not file:
+                raise ValueError("Файл сценария не выбран.")
+            return self._extract_upload_payload(file[0])
+        if isinstance(file, bytes):
+            return file.decode("utf-8")
+        if isinstance(file, str):
+            return file
+        if hasattr(file, "read"):
+            content = file.read()
+            if isinstance(content, bytes):
+                return content.decode("utf-8")
+            if isinstance(content, str):
+                return content
+        raise ValueError("Неподдерживаемый формат файла сценария.")
+
+    def load_scenario_from_json(self, data: dict[str, Any]) -> None:
+        """Validate and load a scenario JSON payload."""
+        try:
+            scenario = ScenarioUI.model_validate(data)
+        except Exception as exc:
+            raise ValueError("Схема JSON сценария несовместима.") from exc
+        self.scenarios[scenario.id] = scenario
+        self.current_scenario = scenario
+        self.current_scenario_id = scenario.id
+        self.error_message = None
 
     def recalculate(self) -> None:
         """Validate the current scenario, run core calculations, and store results."""
