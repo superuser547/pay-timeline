@@ -3,7 +3,11 @@ from __future__ import annotations
 from datetime import date
 
 from payroll_core.models import EmployeeProfile, TimelineEvent
-from payroll_core.ndfl import apply_ndfl_to_events, calc_ndfl_total_for_base
+from payroll_core.ndfl import (
+    apply_ndfl_to_events,
+    calc_ndfl_total_for_base,
+    invert_net_to_gross_yearly,
+)
 from payroll_core.utils import Money
 
 
@@ -40,3 +44,17 @@ def test_progressive_ndfl_matches_total_base() -> None:
     total_tax = sum((event.meta["tax_withheld"] for event in taxed), Money("0.00"))
 
     assert total_tax == calc_ndfl_total_for_base(total_base)
+
+
+def test_invert_net_to_gross_yearly_matches_base() -> None:
+    gross_values = [
+        Money("1200000.00"),
+        Money("3600000.00"),
+        Money("12000000.00"),
+        Money("60000000.00"),
+    ]
+
+    for gross in gross_values:
+        net = gross - calc_ndfl_total_for_base(gross)
+        inverted = invert_net_to_gross_yearly(net)
+        assert abs(inverted - gross) <= Money("0.01")
