@@ -21,10 +21,15 @@ from paytimeline_ui.scenario import (
     SalaryPeriodUI,
     ScenarioUI,
     TimelineEventUI,
+    build_scenario_list,
+    create_new_scenario,
     default_scenario,
+    delete_scenario,
+    duplicate_scenario_auto,
     event_to_ui,
     monthly_summary_to_ui,
     parse_date,
+    rename_scenario,
     scenario_to_input,
 )
 from payroll_core import calculate_timeline
@@ -77,14 +82,12 @@ class PayTimelineState(rx.State):
 
     def delete_scenario(self, scenario_id: str) -> None:
         """Delete a scenario by id and clear selection if needed."""
-        if self.scenario_count <= 1:
-            return
-        if scenario_id in self.scenarios:
-            del self.scenarios[scenario_id]
-        if self.current_scenario_id == scenario_id:
-            remaining = [scenario for scenario in self.scenario_list if scenario.id != scenario_id]
-            self.current_scenario = remaining[0]
-            self.current_scenario_id = self.current_scenario.id
+        self.scenarios, self.current_scenario = delete_scenario(
+            self.scenarios,
+            self.current_scenario,
+            scenario_id,
+        )
+        self.current_scenario_id = self.current_scenario.id
 
     def update_profile_field(self, field: str, value: str) -> None:
         """Update a field in the current scenario profile."""
@@ -207,11 +210,7 @@ class PayTimelineState(rx.State):
     @rx.var
     def scenario_list(self) -> list[ScenarioUI]:
         """Return scenarios list including current if missing from the registry."""
-        scenarios = list(self.scenarios.values())
-        current_id = self.current_scenario.id
-        if not any(scenario.id == current_id for scenario in scenarios):
-            scenarios.append(self.current_scenario)
-        return scenarios
+        return build_scenario_list(self.scenarios, self.current_scenario)
 
     @rx.var
     def scenario_count(self) -> int:
@@ -220,31 +219,29 @@ class PayTimelineState(rx.State):
 
     def create_new_scenario(self) -> None:
         """Create a new scenario with a unique id."""
-        existing_ids = {scenario.id for scenario in self.scenario_list}
-        index = 1
-        new_id = f"scenario-{index}"
-        while new_id in existing_ids:
-            index += 1
-            new_id = f"scenario-{index}"
-        self.create_scenario(new_id)
+        self.scenarios, self.current_scenario = create_new_scenario(
+            self.scenarios,
+            self.current_scenario,
+        )
+        self.current_scenario_id = self.current_scenario.id
 
     def rename_scenario(self, scenario_id: str, name: str) -> None:
         """Rename a scenario by id."""
-        scenario = self.scenarios.get(scenario_id)
-        if scenario:
-            scenario.name = name
-        if self.current_scenario.id == scenario_id:
-            self.current_scenario.name = name
+        self.scenarios, self.current_scenario = rename_scenario(
+            self.scenarios,
+            self.current_scenario,
+            scenario_id,
+            name,
+        )
 
     def duplicate_scenario_auto(self, source_id: str) -> None:
         """Duplicate a scenario using a new unique id."""
-        existing_ids = {scenario.id for scenario in self.scenario_list}
-        index = 1
-        new_id = f"{source_id}-copy-{index}"
-        while new_id in existing_ids:
-            index += 1
-            new_id = f"{source_id}-copy-{index}"
-        self.duplicate_scenario(source_id, new_id)
+        self.scenarios, self.current_scenario = duplicate_scenario_auto(
+            self.scenarios,
+            self.current_scenario,
+            source_id,
+        )
+        self.current_scenario_id = self.current_scenario.id
 
     @rx.var
     def total_net_income(self) -> str:

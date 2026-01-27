@@ -24,6 +24,86 @@ from payroll_core.timeline import build_monthly_summary, build_warnings
 from payroll_core.utils import Money, YearMonth
 
 
+def build_scenario_list(
+    scenarios: dict[str, ScenarioUI],
+    current_scenario: ScenarioUI,
+) -> list[ScenarioUI]:
+    scenario_list = list(scenarios.values())
+    if not any(scenario.id == current_scenario.id for scenario in scenario_list):
+        scenario_list.append(current_scenario)
+    return scenario_list
+
+
+def create_new_scenario(
+    scenarios: dict[str, ScenarioUI],
+    current_scenario: ScenarioUI,
+) -> tuple[dict[str, ScenarioUI], ScenarioUI]:
+    existing_ids = {scenario.id for scenario in build_scenario_list(scenarios, current_scenario)}
+    index = 1
+    new_id = f"scenario-{index}"
+    while new_id in existing_ids:
+        index += 1
+        new_id = f"scenario-{index}"
+    scenario = default_scenario().model_copy()
+    scenario.id = new_id
+    updated = {**scenarios, new_id: scenario}
+    return updated, scenario
+
+
+def rename_scenario(
+    scenarios: dict[str, ScenarioUI],
+    current_scenario: ScenarioUI,
+    scenario_id: str,
+    name: str,
+) -> tuple[dict[str, ScenarioUI], ScenarioUI]:
+    updated = scenarios.copy()
+    if scenario_id in updated:
+        updated_scenario = updated[scenario_id].model_copy()
+        updated_scenario.name = name
+        updated[scenario_id] = updated_scenario
+    if current_scenario.id == scenario_id:
+        current_scenario = current_scenario.model_copy()
+        current_scenario.name = name
+    return updated, current_scenario
+
+
+def duplicate_scenario_auto(
+    scenarios: dict[str, ScenarioUI],
+    current_scenario: ScenarioUI,
+    source_id: str,
+) -> tuple[dict[str, ScenarioUI], ScenarioUI]:
+    source = scenarios.get(source_id)
+    if source is None and current_scenario.id == source_id:
+        source = current_scenario
+    if source is None:
+        return scenarios, current_scenario
+    existing_ids = {scenario.id for scenario in build_scenario_list(scenarios, current_scenario)}
+    index = 1
+    new_id = f"{source_id}-copy-{index}"
+    while new_id in existing_ids:
+        index += 1
+        new_id = f"{source_id}-copy-{index}"
+    duplicated = source.model_copy(deep=True)
+    duplicated.id = new_id
+    updated = {**scenarios, new_id: duplicated}
+    return updated, duplicated
+
+
+def delete_scenario(
+    scenarios: dict[str, ScenarioUI],
+    current_scenario: ScenarioUI,
+    scenario_id: str,
+) -> tuple[dict[str, ScenarioUI], ScenarioUI]:
+    scenario_list = build_scenario_list(scenarios, current_scenario)
+    if len(scenario_list) <= 1:
+        return scenarios, current_scenario
+    updated = {key: value for key, value in scenarios.items() if key != scenario_id}
+    if current_scenario.id == scenario_id:
+        remaining = [scenario for scenario in scenario_list if scenario.id != scenario_id]
+        return updated, remaining[0]
+    return updated, current_scenario
+
+
 class EmployeeProfileUI(BaseModel):
     employment_start: str
     employment_end: str | None = None
