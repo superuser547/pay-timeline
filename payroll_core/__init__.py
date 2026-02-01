@@ -11,7 +11,7 @@ from .models import (
     TimelineEvent,
     VacationSegment,
 )
-from .timeline import calculate_timeline
+from .timeline import build_monthly_summary, calculate_timeline
 
 __all__ = [
     "EmployeeProfile",
@@ -26,4 +26,5 @@ __all__ = [
     "TimelineEvent",
     "CalculationInput",
     "calculate_timeline",
+    "build_monthly_summary",
 ]
